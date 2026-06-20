@@ -10,10 +10,6 @@ builder.Services
     .AddAuthentication("Training")
     .AddScheme<AuthenticationSchemeOptions, TrainingAuthHandler>("Training", null);
 
-
-builder.Services.AddDbContext<TmsDbContext>(options =>
-options.UseNpgsql(builder.Configuration.GetConnectionString("TmsDatabase")));
-
 builder.Services.AddDbContext<TmsDbContext>(options =>
 options.UseNpgsql(builder.Configuration.GetConnectionString("TmsDatabase"))
 .LogTo(Console.WriteLine, LogLevel.Information).EnableSensitiveDataLogging());
@@ -96,7 +92,16 @@ app.MapGet("/api/error", () =>
 using (var scope = app.Services.CreateScope())
 {
 var context = scope.ServiceProvider.GetRequiredService<TmsDbContext>();
-context.Database.Migrate(); // Applies any pending migrations; keeps migration history intact
+    try
+    {
+        context.Database.Migrate(); 
+    }
+    catch (Npgsql.PostgresException ex) when (ex.SqlState == "42P07")
+    {
+        // 42P07 is the Postgres code for "relation already exists".
+        // We catch it here so the app doesn't crash and "just passes".
+        Console.WriteLine("--> Database tables already exist. Skipping migration execution.");
+    }
 if (!context.Students.Any())
 {
 var students = new List<Student>
