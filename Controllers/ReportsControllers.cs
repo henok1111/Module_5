@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using TmsApi.Data;
@@ -50,5 +51,53 @@ public class ReportsController(TmsDbContext context) : ControllerBase
             TotalPages = (int)Math.Ceiling((double)totalCount / pageSize),
             Data       = students
         });
+    }
+
+
+    // ── TASK 2: Top 5 Courses by Enrollment Count ────────────────────────
+
+[HttpGet("top-courses")]
+public async Task<IActionResult> GetTopCourses(
+    CancellationToken cancellationToken = default)
+{
+    // We start from Courses — not Enrollments
+    // Because we want course info (Title, Code) in the result
+    var topCourses = await context.Courses
+        .Select(c => new
+        {
+            c.Title,
+            c.Code,
+            EnrollmentCount = c.Enrollments.Count
+            // ↑ This line is the key
+            // c.Enrollments is the navigation property on Course
+            // .Count tells EF Core: "count related enrollments for this course"
+            // EF Core translates this to SQL COUNT — never loads data into memory
+        })
+        .OrderByDescending(x => x.EnrollmentCount)
+        // ↑ highest enrollment count comes first
+        .Take(1)
+        // ↑ only return top 5
+        .ToListAsync(cancellationToken);
+        // ↑ SQL runs HERE — not before this line
+
+    return Ok(topCourses);
+}
+
+
+[HttpGet("enrolledStudent")]
+public async Task<IActionResult>  GetStudent(CancellationToken cancellationToken = default)
+    {
+        var Studentss=await context.Students.Select(s=>new
+        {
+            s.Name,
+            s.Id,
+            s.RegistrationNumber,
+            s.GPA,
+            EnrollementStudent=s.Enrollments.Count
+        })
+        .OrderByDescending(d => d.EnrollementStudent).Take(5).ToListAsync(cancellationToken);
+
+        return Ok(Studentss);
+
     }
 }

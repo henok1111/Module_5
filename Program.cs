@@ -132,4 +132,5 @@ context.Enrollments.AddRange(enrollments);
 context.SaveChanges();
 }
 }
+
 app.Run();
